@@ -3,6 +3,7 @@
 // ============================================================
 import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
+import { createFrameGate } from "./frame-limit.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
 
@@ -1226,9 +1227,11 @@ document.addEventListener("fullscreenchange", () => {
 function startLoop() {
   if (loopRunning) return;
   loopRunning = true;
+  const shouldProcessDetectionFrame = createFrameGate();
 
   function frame(t) {
     requestAnimationFrame(frame);
+    if (!shouldProcessDetectionFrame(t)) return;
     if (!stream || !handLandmarker || els.webcam.readyState < 2) return;
     if (els.webcam.currentTime === lastVideoTime) return;
     lastVideoTime = els.webcam.currentTime;
@@ -1258,9 +1261,11 @@ function startLoop() {
 }
 
 // 无摄像头时也保持轨迹画布干净
-requestAnimationFrame(function idleDraw() {
-  if (!loopRunning) drawTrail();
+const shouldDrawIdleFrame = createFrameGate();
+requestAnimationFrame(function idleDraw(timestamp) {
   requestAnimationFrame(idleDraw);
+  if (!shouldDrawIdleFrame(timestamp)) return;
+  if (!loopRunning) drawTrail();
 });
 
 // 键盘快捷：Esc 关闭大图 / 面板

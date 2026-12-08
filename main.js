@@ -4,6 +4,7 @@
 // ============================================================
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createFrameGate } from "./frame-limit.mjs";
 import { gesture, photos, bus, nextPhotoId } from "./store.js";
 
 console.log("✅ main.js loaded (螺旋发光粒子版)");
@@ -17,6 +18,7 @@ let treePoints, treeUniforms;
 let ringGroup;
 let heartGroup, heartLight, heartGlow;
 let photoObjects = [];
+const shouldAnimate = createFrameGate();
 
 const _v = new THREE.Vector3();
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -504,8 +506,10 @@ function updatePhotos(time, fade = 1) {
   }
 }
 
-function animate() {
+function animate(timestamp) {
   requestAnimationFrame(animate);
+  if (!shouldAnimate(timestamp)) return;
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.getElapsedTime();
 
@@ -606,7 +610,7 @@ export function bootScene() {
     if (treeUniforms) treeUniforms.uDpr.value = Math.min(window.devicePixelRatio || 1, 2);
   });
 
-  animate();
+  requestAnimationFrame(animate);
   bus.emit("scene:ready");
   console.log("✅ 螺旋发光粒子场景就绪");
 }
